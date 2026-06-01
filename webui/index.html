@@ -1,0 +1,1000 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>VoiceLab TTS Studio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #0a0a0f;
+      --bg2:       #111118;
+      --bg3:       #18181f;
+      --border:    #2a2a38;
+      --accent:    #7c6aff;
+      --accent2:   #ff6a9b;
+      --accent3:   #6affdc;
+      --text:      #e8e8f0;
+      --muted:     #6b6b80;
+      --success:   #4ade80;
+      --error:     #f87171;
+      --wave:      #7c6aff;
+      --radius:    12px;
+      --font-mono: 'Space Mono', monospace;
+      --font-sans: 'Syne', sans-serif;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ── Noise overlay ──────────────────────────────────────────────────── */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 512 512' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E");
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .layout { position: relative; z-index: 1; max-width: 960px; margin: 0 auto; padding: 0 24px 80px; }
+
+    /* ── Header ─────────────────────────────────────────────────────────── */
+    header {
+      padding: 48px 0 36px;
+      display: flex;
+      align-items: flex-end;
+      gap: 20px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 40px;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .logo-icon {
+      width: 48px; height: 48px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border-radius: 12px;
+      display: grid; place-items: center;
+    }
+
+    .logo-icon svg { width: 26px; height: 26px; }
+
+    h1 {
+      font-size: 2rem;
+      font-weight: 800;
+      letter-spacing: -0.04em;
+      line-height: 1;
+    }
+
+    h1 span { color: var(--accent); }
+
+    .tagline {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--muted);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-left: auto;
+    }
+
+    .api-url-badge {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--bg3);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--accent3);
+      cursor: pointer;
+      transition: border-color 0.2s;
+      white-space: nowrap;
+    }
+    .api-url-badge:hover { border-color: var(--accent3); }
+    .api-url-badge .dot { width: 7px; height: 7px; background: var(--success); border-radius: 50%; box-shadow: 0 0 8px var(--success); animation: pulse 2s infinite; }
+
+    @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+    /* ── Grid ───────────────────────────────────────────────────────────── */
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    @media (max-width: 640px) { .grid { grid-template-columns: 1fr; } }
+
+    /* ── Card ───────────────────────────────────────────────────────────── */
+    .card {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+    }
+
+    .card-label {
+      font-size: 0.7rem;
+      font-family: var(--font-mono);
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 14px;
+    }
+
+    .card-label em {
+      font-style: normal;
+      color: var(--accent);
+    }
+
+    /* ── Text area ──────────────────────────────────────────────────────── */
+    .text-card { grid-column: 1 / -1; }
+
+    textarea {
+      width: 100%;
+      background: var(--bg3);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: 1rem;
+      line-height: 1.65;
+      padding: 16px;
+      resize: vertical;
+      min-height: 140px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    textarea:focus { border-color: var(--accent); }
+    textarea::placeholder { color: var(--muted); }
+
+    .char-counter {
+      text-align: right;
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      color: var(--muted);
+      margin-top: 6px;
+    }
+    .char-counter.warn { color: var(--accent2); }
+
+    /* ── Selects & inputs ───────────────────────────────────────────────── */
+    select, input[type=range] {
+      appearance: none; -webkit-appearance: none;
+      background: var(--bg3);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: 0.9rem;
+      width: 100%;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    select { padding: 10px 36px 10px 12px; cursor: pointer; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%236b6b80' d='M0 0l6 8 6-8z'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; }
+    select:focus { border-color: var(--accent); }
+    select option { background: var(--bg2); }
+
+    /* ── Pill toggles (emotion / tone) ─────────────────────────────────── */
+    .pill-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .pill {
+      background: var(--bg3);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 14px;
+      font-size: 0.8rem;
+      font-family: var(--font-mono);
+      cursor: pointer;
+      user-select: none;
+      transition: background 0.15s, border-color 0.15s, color 0.15s;
+      color: var(--muted);
+    }
+    .pill:hover { color: var(--text); border-color: var(--accent); }
+    .pill.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .pill-group[data-group="tone"] .pill.active {
+      background: var(--accent2);
+      border-color: var(--accent2);
+    }
+
+    /* ── Sliders ────────────────────────────────────────────────────────── */
+    .slider-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .slider-label {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      color: var(--muted);
+      min-width: 52px;
+    }
+    input[type=range] {
+      flex: 1; height: 4px; padding: 0; cursor: pointer;
+      background: linear-gradient(to right, var(--accent) 0%, var(--accent) var(--pct, 50%), var(--border) var(--pct, 50%));
+    }
+    input[type=range]::-webkit-slider-thumb {
+      appearance: none;
+      width: 16px; height: 16px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 8px var(--accent);
+      cursor: pointer;
+      transition: transform 0.15s;
+    }
+    input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.25); }
+    .slider-value {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      color: var(--accent);
+      min-width: 36px;
+      text-align: right;
+    }
+
+    /* ── Auto-play toggle ───────────────────────────────────────────────── */
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .toggle-switch {
+      position: relative;
+      width: 42px; height: 24px; cursor: pointer;
+    }
+    .toggle-switch input { opacity: 0; width: 0; height: 0; }
+    .toggle-track {
+      position: absolute; inset: 0;
+      background: var(--bg3);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      transition: background 0.2s, border-color 0.2s;
+    }
+    .toggle-track::after {
+      content: '';
+      position: absolute;
+      width: 16px; height: 16px;
+      background: var(--muted);
+      border-radius: 50%;
+      top: 3px; left: 3px;
+      transition: transform 0.2s, background 0.2s;
+    }
+    .toggle-switch input:checked + .toggle-track {
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+    .toggle-switch input:checked + .toggle-track::after {
+      transform: translateX(18px);
+      background: #fff;
+    }
+    .toggle-text { font-size: 0.85rem; color: var(--muted); }
+
+    /* ── Generate button ────────────────────────────────────────────────── */
+    .generate-btn {
+      grid-column: 1 / -1;
+      background: linear-gradient(135deg, var(--accent) 0%, var(--accent2) 100%);
+      border: none;
+      border-radius: var(--radius);
+      color: #fff;
+      font-family: var(--font-sans);
+      font-size: 1.05rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      padding: 16px 32px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      transition: opacity 0.2s, transform 0.15s, box-shadow 0.2s;
+      box-shadow: 0 4px 24px rgba(124, 106, 255, 0.35);
+      width: 100%;
+    }
+    .generate-btn:hover:not(:disabled) { opacity: 0.92; transform: translateY(-1px); box-shadow: 0 8px 32px rgba(124, 106, 255, 0.5); }
+    .generate-btn:active:not(:disabled) { transform: translateY(0); }
+    .generate-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+    .generate-btn .spinner {
+      width: 18px; height: 18px;
+      border: 2px solid rgba(255,255,255,0.3);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.6s linear infinite;
+      display: none;
+    }
+    .generate-btn.loading .spinner { display: block; }
+    .generate-btn.loading .btn-text { opacity: 0.7; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Player card ────────────────────────────────────────────────────── */
+    .player-card {
+      grid-column: 1 / -1;
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      display: none;
+    }
+    .player-card.visible { display: block; }
+
+    .player-meta {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+    .player-meta .badge {
+      background: var(--bg3);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      padding: 3px 8px;
+      color: var(--muted);
+    }
+    .player-meta .badge.accent { color: var(--accent); border-color: var(--accent); }
+    .player-meta .badge.accent2 { color: var(--accent2); border-color: var(--accent2); }
+    .player-meta .badge.accent3 { color: var(--accent3); border-color: var(--accent3); }
+
+    /* Custom audio player */
+    .audio-player {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: var(--bg3);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+
+    .play-btn {
+      width: 40px; height: 40px;
+      background: var(--accent);
+      border: none;
+      border-radius: 50%;
+      cursor: pointer;
+      display: grid; place-items: center;
+      flex-shrink: 0;
+      transition: background 0.15s, transform 0.15s;
+      box-shadow: 0 0 16px rgba(124, 106, 255, 0.4);
+    }
+    .play-btn:hover { background: var(--accent2); transform: scale(1.05); }
+    .play-btn svg { width: 16px; height: 16px; fill: #fff; }
+
+    .waveform-container { flex: 1; position: relative; height: 40px; cursor: pointer; }
+    #waveform-canvas { width: 100%; height: 100%; }
+
+    .time-info { font-family: var(--font-mono); font-size: 0.72rem; color: var(--muted); white-space: nowrap; }
+
+    .download-btn {
+      background: none;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--muted);
+      cursor: pointer;
+      padding: 8px;
+      display: grid; place-items: center;
+      transition: color 0.15s, border-color 0.15s;
+    }
+    .download-btn:hover { color: var(--accent3); border-color: var(--accent3); }
+    .download-btn svg { width: 16px; height: 16px; }
+
+    /* ── Waveform visualiser ─────────────────────────────────────────────── */
+    #progress-overlay {
+      position: absolute; top: 0; left: 0; height: 100%;
+      background: rgba(124, 106, 255, 0.15);
+      pointer-events: none;
+      width: 0;
+      transition: width 0.05s linear;
+      border-radius: 4px;
+    }
+
+    /* ── History list ───────────────────────────────────────────────────── */
+    .history-section { margin-top: 32px; }
+    .section-title {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 14px;
+    }
+
+    .history-list { display: flex; flex-direction: column; gap: 8px; }
+    .history-item {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      cursor: pointer;
+      transition: border-color 0.15s;
+    }
+    .history-item:hover { border-color: var(--accent); }
+    .history-item .h-text {
+      flex: 1;
+      font-size: 0.85rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      color: var(--text);
+    }
+    .history-item .h-meta {
+      font-family: var(--font-mono);
+      font-size: 0.65rem;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .history-play { width: 28px; height: 28px; background: var(--bg3); border: 1px solid var(--border); border-radius: 50%; display: grid; place-items: center; flex-shrink: 0; }
+    .history-play svg { width: 10px; height: 10px; fill: var(--accent); }
+
+    /* ── Toast ──────────────────────────────────────────────────────────── */
+    #toast {
+      position: fixed;
+      bottom: 32px; left: 50%;
+      transform: translateX(-50%) translateY(80px);
+      background: var(--bg3);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 10px 20px;
+      font-size: 0.82rem;
+      font-family: var(--font-mono);
+      pointer-events: none;
+      transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.3s;
+      opacity: 0;
+      z-index: 1000;
+    }
+    #toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+    #toast.error { color: var(--error); border-color: var(--error); }
+    #toast.success { color: var(--success); border-color: var(--success); }
+
+    /* ── API Docs ───────────────────────────────────────────────────────── */
+    .api-section {
+      margin-top: 40px;
+      border-top: 1px solid var(--border);
+      padding-top: 32px;
+    }
+
+    .code-block {
+      background: var(--bg3);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      line-height: 1.7;
+      overflow-x: auto;
+      position: relative;
+    }
+    .code-block .kw  { color: var(--accent2); }
+    .code-block .str { color: var(--accent3); }
+    .code-block .cm  { color: var(--muted); }
+    .copy-code {
+      position: absolute; top: 10px; right: 10px;
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--muted);
+      font-family: var(--font-mono);
+      font-size: 0.65rem;
+      padding: 4px 8px;
+      cursor: pointer;
+      transition: color 0.15s;
+    }
+    .copy-code:hover { color: var(--accent3); }
+  </style>
+</head>
+<body>
+<div class="layout">
+  <header>
+    <div class="logo">
+      <div class="logo-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round">
+          <path d="M12 1v4M12 19v4M4.22 4.22l2.83 2.83M16.95 16.95l2.83 2.83M1 12h4M19 12h4M4.22 19.78l2.83-2.83M16.95 7.05l2.83-2.83"/>
+          <circle cx="12" cy="12" r="5" fill="rgba(255,255,255,0.15)"/>
+        </svg>
+      </div>
+      <div>
+        <h1>Voice<span>Lab</span></h1>
+        <div style="font-size:0.7rem;font-family:var(--font-mono);color:var(--muted);margin-top:2px;">TTS Studio</div>
+      </div>
+    </div>
+    <div style="margin-left:auto; display:flex; gap:10px; align-items:center;">
+      <div class="api-url-badge" id="apiUrlBadge" onclick="copyApiUrl()">
+        <span class="dot"></span>
+        <span id="apiUrlText">localhost:42214</span>
+      </div>
+    </div>
+  </header>
+
+  <div class="grid">
+
+    <!-- Text input -->
+    <div class="card text-card">
+      <div class="card-label"><em>01</em> — INPUT TEXT</div>
+      <textarea id="textInput" placeholder="Enter text to synthesize… Try something expressive!" maxlength="5000">Welcome to VoiceLab. This is your GPU-accelerated text-to-speech studio with real neural voices, emotion control, and audio effects. What would you like me to say?</textarea>
+      <div class="char-counter" id="charCounter">0 / 5000</div>
+    </div>
+
+    <!-- Voice model -->
+    <div class="card">
+      <div class="card-label"><em>02</em> — VOICE MODEL</div>
+      <select id="modelSelect">
+        <option value="jenny">Jenny — warm female (EN) ★ default</option>
+        <option value="vits_ljspeech">LJSpeech VITS — clear female (EN)</option>
+        <option value="vits_vctk">VCTK VITS — multi-speaker (EN)</option>
+        <option value="overflow">Overflow — expressive female (EN)</option>
+        <option value="neural_hmm">Neural HMM — precise diction (EN)</option>
+        <option value="xtts_v2">XTTS v2 — flagship multilingual ✦</option>
+      </select>
+
+      <div id="speakerRow" style="margin-top:12px; display:none;">
+        <div class="card-label" style="margin-bottom:8px;">SPEAKER ID</div>
+        <select id="speakerSelect"><option value="">Loading speakers…</option></select>
+      </div>
+
+      <div id="langRow" style="margin-top:12px; display:none;">
+        <div class="card-label" style="margin-bottom:8px;">LANGUAGE</div>
+        <select id="langSelect">
+          <option value="en">English</option>
+          <option value="es">Spanish</option>
+          <option value="fr">French</option>
+          <option value="de">German</option>
+          <option value="it">Italian</option>
+          <option value="pt">Portuguese</option>
+          <option value="pl">Polish</option>
+          <option value="nl">Dutch</option>
+          <option value="cs">Czech</option>
+          <option value="ar">Arabic</option>
+          <option value="zh">Chinese</option>
+          <option value="ja">Japanese</option>
+          <option value="ko">Korean</option>
+          <option value="ru">Russian</option>
+          <option value="tr">Turkish</option>
+          <option value="hu">Hungarian</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Speed -->
+    <div class="card">
+      <div class="card-label"><em>03</em> — SPEED</div>
+      <div class="slider-row">
+        <span class="slider-label">Slow</span>
+        <input type="range" id="speedSlider" min="0.5" max="2.0" step="0.05" value="1.0"/>
+        <span class="slider-value" id="speedVal">1.0×</span>
+      </div>
+
+      <div style="margin-top:20px;">
+        <div class="card-label">AUTO-PLAY</div>
+        <div class="toggle-row">
+          <label class="toggle-switch">
+            <input type="checkbox" id="autoPlayToggle" checked/>
+            <span class="toggle-track"></span>
+          </label>
+          <span class="toggle-text">Play audio when ready</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Emotion -->
+    <div class="card text-card">
+      <div class="card-label"><em>04</em> — EMOTION</div>
+      <div class="pill-group" id="emotionGroup" data-group="emotion">
+        <div class="pill active" data-value="neutral">neutral</div>
+        <div class="pill" data-value="happy">happy 😊</div>
+        <div class="pill" data-value="sad">sad 😔</div>
+        <div class="pill" data-value="angry">angry 😤</div>
+        <div class="pill" data-value="excited">excited 🤩</div>
+        <div class="pill" data-value="calm">calm 🧘</div>
+        <div class="pill" data-value="whispering">whisper 🤫</div>
+        <div class="pill" data-value="dramatic">dramatic 🎭</div>
+        <div class="pill" data-value="newscast">newscast 📺</div>
+        <div class="pill" data-value="storytelling">storytelling 📖</div>
+      </div>
+    </div>
+
+    <!-- Tone -->
+    <div class="card text-card">
+      <div class="card-label"><em>05</em> — TONE & EFFECTS</div>
+      <div class="pill-group" id="toneGroup" data-group="tone">
+        <div class="pill active" data-value="normal">normal</div>
+        <div class="pill" data-value="warm">warm 🔆</div>
+        <div class="pill" data-value="bright">bright ✨</div>
+        <div class="pill" data-value="telephone">telephone 📞</div>
+        <div class="pill" data-value="radio">radio 📻</div>
+        <div class="pill" data-value="deep">deep 🔊</div>
+        <div class="pill" data-value="high">high 🔔</div>
+        <div class="pill" data-value="slow">slow ⏱</div>
+        <div class="pill" data-value="fast">fast ⚡</div>
+        <div class="pill" data-value="reverb">reverb 🏛</div>
+      </div>
+    </div>
+
+    <!-- Generate -->
+    <button class="generate-btn" id="generateBtn" onclick="generate()">
+      <div class="spinner"></div>
+      <svg class="btn-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="white" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+      <span class="btn-text">Generate Speech</span>
+    </button>
+
+    <!-- Player -->
+    <div class="card player-card" id="playerCard">
+      <div class="card-label"><em>PLAYBACK</em></div>
+      <div class="player-meta" id="playerMeta"></div>
+      <div class="audio-player">
+        <button class="play-btn" id="playBtn" onclick="togglePlay()">
+          <svg id="playIcon" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+        </button>
+        <div class="waveform-container" id="waveContainer" onclick="seekAudio(event)">
+          <canvas id="waveform-canvas"></canvas>
+          <div id="progress-overlay"></div>
+        </div>
+        <div class="time-info" id="timeInfo">0:00 / 0:00</div>
+        <button class="download-btn" id="downloadBtn" title="Download MP3">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- History -->
+  <div class="history-section" id="historySection" style="display:none;">
+    <div class="section-title">Recent Generations</div>
+    <div class="history-list" id="historyList"></div>
+  </div>
+
+  <!-- API Docs -->
+  <div class="api-section">
+    <div class="section-title">API Reference</div>
+    <div class="code-block" id="apiExample">
+      <button class="copy-code" onclick="copyCode()">copy</button>
+      <span class="cm"># POST /tts — returns MP3 audio</span><br>
+      <span class="kw">curl</span> -X POST <span id="apiCodeUrl">http://localhost:42214/tts</span> \<br>
+      &nbsp;&nbsp;-H <span class="str">"Content-Type: application/json"</span> \<br>
+      &nbsp;&nbsp;-d <span class="str">'{"text":"Hello world","model":"jenny","emotion":"happy","tone":"warm"}'</span> \<br>
+      &nbsp;&nbsp;--output speech.mp3<br><br>
+      <span class="cm"># GET /tts — quick access</span><br>
+      <span class="kw">curl</span> <span class="str">"<span id="apiCodeUrl2">http://localhost:42214</span>/tts?text=Hello&amp;emotion=excited&amp;tone=radio"</span> -o out.mp3
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+<audio id="audioEl" preload="auto"></audio>
+
+<script>
+const API_BASE = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
+  ? `http://${window.location.hostname}:42214`
+  : `${window.location.protocol}//${window.location.hostname}:42214`;
+
+// Update displayed URLs
+document.getElementById('apiUrlText').textContent = `${window.location.hostname}:42214`;
+document.querySelectorAll('#apiCodeUrl, #apiCodeUrl2').forEach(el => el.textContent = API_BASE);
+
+// ── State ─────────────────────────────────────────────────────────────────
+let currentAudioBlob = null;
+let currentMeta = {};
+let history = [];
+const audioEl = document.getElementById('audioEl');
+
+// ── Text counter ──────────────────────────────────────────────────────────
+const textInput = document.getElementById('textInput');
+const charCounter = document.getElementById('charCounter');
+textInput.addEventListener('input', () => {
+  const n = textInput.value.length;
+  charCounter.textContent = `${n} / 5000`;
+  charCounter.classList.toggle('warn', n > 4000);
+});
+textInput.dispatchEvent(new Event('input'));
+
+// ── Speed slider ──────────────────────────────────────────────────────────
+const speedSlider = document.getElementById('speedSlider');
+const speedVal = document.getElementById('speedVal');
+speedSlider.addEventListener('input', () => {
+  const v = parseFloat(speedSlider.value);
+  speedVal.textContent = `${v.toFixed(2)}×`;
+  const pct = ((v - 0.5) / 1.5) * 100;
+  speedSlider.style.setProperty('--pct', `${pct}%`);
+});
+speedSlider.dispatchEvent(new Event('input'));
+
+// ── Pill toggles ─────────────────────────────────────────────────────────
+document.querySelectorAll('.pill-group').forEach(group => {
+  group.querySelectorAll('.pill').forEach(pill => {
+    pill.addEventListener('click', () => {
+      group.querySelectorAll('.pill').forEach(p => p.classList.remove('active'));
+      pill.classList.add('active');
+    });
+  });
+});
+
+function getSelected(groupId) {
+  const active = document.querySelector(`#${groupId} .pill.active`);
+  return active ? active.dataset.value : 'neutral';
+}
+
+// ── Model / speaker / lang selects ───────────────────────────────────────
+const modelSelect = document.getElementById('modelSelect');
+const speakerRow = document.getElementById('speakerRow');
+const langRow = document.getElementById('langRow');
+const speakerSelect = document.getElementById('speakerSelect');
+
+const MULTI_SPEAKER = ['vits_vctk', 'xtts_v2'];
+const MULTI_LANG = ['xtts_v2'];
+
+modelSelect.addEventListener('change', async () => {
+  const m = modelSelect.value;
+  speakerRow.style.display = MULTI_SPEAKER.includes(m) ? 'block' : 'none';
+  langRow.style.display = MULTI_LANG.includes(m) ? 'block' : 'none';
+  if (MULTI_SPEAKER.includes(m)) {
+    await loadSpeakers(m);
+  }
+});
+
+async function loadSpeakers(model) {
+  speakerSelect.innerHTML = '<option value="">Loading…</option>';
+  try {
+    const res = await fetch(`${API_BASE}/speakers?model=${model}`);
+    const data = await res.json();
+    const defaultSpk = data.default || '';
+    speakerSelect.innerHTML = data.speakers.map(s =>
+      `<option value="${s}"${s === defaultSpk ? ' selected' : ''}>${s}${s === defaultSpk ? ' ★' : ''}</option>`
+    ).join('');
+  } catch {
+    speakerSelect.innerHTML = '<option value="">Could not load speakers</option>';
+  }
+}
+
+// ── Audio player ──────────────────────────────────────────────────────────
+let waveData = [];
+const canvas = document.getElementById('waveform-canvas');
+const ctx = canvas.getContext('2d');
+const progressOverlay = document.getElementById('progress-overlay');
+const playIcon = document.getElementById('playIcon');
+
+function drawWaveform(data) {
+  const W = canvas.offsetWidth, H = canvas.offsetHeight;
+  canvas.width = W; canvas.height = H;
+  ctx.clearRect(0, 0, W, H);
+  const bars = Math.floor(W / 3);
+  const step = Math.floor(data.length / bars);
+  const accentColor = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
+  for (let i = 0; i < bars; i++) {
+    const idx = i * step;
+    const amp = Math.abs(data[idx] || 0);
+    const h = Math.max(2, amp * H * 0.9);
+    const x = i * 3;
+    ctx.fillStyle = `rgba(124,106,255,${0.35 + amp * 0.65})`;
+    ctx.fillRect(x, (H - h) / 2, 2, h);
+  }
+}
+
+function generateFakeWave(n = 300) {
+  const arr = [];
+  for (let i = 0; i < n; i++) arr.push(Math.random());
+  return arr;
+}
+
+audioEl.addEventListener('timeupdate', () => {
+  if (!audioEl.duration) return;
+  const pct = (audioEl.currentTime / audioEl.duration) * 100;
+  progressOverlay.style.width = `${pct}%`;
+  document.getElementById('timeInfo').textContent =
+    `${fmt(audioEl.currentTime)} / ${fmt(audioEl.duration)}`;
+});
+
+audioEl.addEventListener('ended', () => {
+  playIcon.innerHTML = '<polygon points="5 3 19 12 5 21 5 3"/>';
+  progressOverlay.style.width = '0';
+});
+
+function fmt(s) {
+  const m = Math.floor(s / 60), sec = Math.floor(s % 60);
+  return `${m}:${sec.toString().padStart(2, '0')}`;
+}
+
+function togglePlay() {
+  if (audioEl.paused) {
+    audioEl.play();
+    playIcon.innerHTML = '<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>';
+  } else {
+    audioEl.pause();
+    playIcon.innerHTML = '<polygon points="5 3 19 12 5 21 5 3"/>';
+  }
+}
+
+function seekAudio(e) {
+  if (!audioEl.duration) return;
+  const rect = e.currentTarget.getBoundingClientRect();
+  const pct = (e.clientX - rect.left) / rect.width;
+  audioEl.currentTime = pct * audioEl.duration;
+}
+
+// ── Generate ──────────────────────────────────────────────────────────────
+async function generate() {
+  const text = textInput.value.trim();
+  if (!text) { showToast('Please enter some text', 'error'); return; }
+
+  const btn = document.getElementById('generateBtn');
+  btn.disabled = true;
+  btn.classList.add('loading');
+  btn.querySelector('.btn-icon').style.display = 'none';
+
+  const model = modelSelect.value;
+  const emotion = getSelected('emotionGroup');
+  const tone = getSelected('toneGroup');
+  const speed = parseFloat(speedSlider.value);
+  const speaker = speakerRow.style.display !== 'none' ? speakerSelect.value : null;
+  const language = langRow.style.display !== 'none' ? document.getElementById('langSelect').value : 'en';
+
+  const body = { text, model, emotion, tone, speed };
+  if (speaker) body.speaker = speaker;
+  body.language = language;
+
+  try {
+    const res = await fetch(`${API_BASE}/tts`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ detail: res.statusText }));
+      throw new Error(err.detail || 'Request failed');
+    }
+
+    const blob = await res.blob();
+    currentAudioBlob = blob;
+    currentMeta = { text, model, emotion, tone, speed };
+
+    const url = URL.createObjectURL(blob);
+    audioEl.src = url;
+
+    // Setup download
+    document.getElementById('downloadBtn').onclick = () => {
+      const a = document.createElement('a');
+      a.href = url; a.download = `tts_${Date.now()}.mp3`; a.click();
+    };
+
+    // Show player
+    const playerCard = document.getElementById('playerCard');
+    playerCard.classList.add('visible');
+
+    // Meta badges
+    document.getElementById('playerMeta').innerHTML = [
+      `<span class="badge accent">${model}</span>`,
+      `<span class="badge accent2">${emotion}</span>`,
+      `<span class="badge accent3">${tone}</span>`,
+      `<span class="badge">${speed}× speed</span>`,
+    ].join('');
+
+    // Draw waveform with fake data (real decode is async/heavy)
+    waveData = generateFakeWave(500);
+    drawWaveform(waveData);
+
+    // Try to decode for real waveform
+    const ab = await blob.arrayBuffer();
+    const ac = new AudioContext();
+    ac.decodeAudioData(ab).then(decoded => {
+      const ch = decoded.getChannelData(0);
+      const step = Math.floor(ch.length / 500);
+      const downsampled = [];
+      for (let i = 0; i < 500; i++) downsampled.push(Math.abs(ch[i * step] || 0));
+      drawWaveform(downsampled);
+    }).catch(() => {});
+
+    // Auto-play
+    if (document.getElementById('autoPlayToggle').checked) {
+      audioEl.play();
+      playIcon.innerHTML = '<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>';
+    }
+
+    // Add to history
+    addHistory({ text, model, emotion, tone, url, timestamp: Date.now() });
+    showToast('Audio generated!', 'success');
+
+  } catch (e) {
+    showToast(e.message, 'error');
+  } finally {
+    btn.disabled = false;
+    btn.classList.remove('loading');
+    btn.querySelector('.btn-icon').style.display = '';
+  }
+}
+
+// ── History ───────────────────────────────────────────────────────────────
+function addHistory(entry) {
+  history.unshift(entry);
+  if (history.length > 8) history.pop();
+  renderHistory();
+}
+
+function renderHistory() {
+  const section = document.getElementById('historySection');
+  const list = document.getElementById('historyList');
+  if (!history.length) { section.style.display = 'none'; return; }
+  section.style.display = 'block';
+  list.innerHTML = history.map((h, i) => `
+    <div class="history-item" onclick="replayHistory(${i})">
+      <div class="history-play"><svg viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg></div>
+      <div class="h-text">${escHtml(h.text.slice(0, 80))}${h.text.length > 80 ? '…' : ''}</div>
+      <div class="h-meta">${h.model} / ${h.emotion}</div>
+    </div>
+  `).join('');
+}
+
+function replayHistory(i) {
+  const h = history[i];
+  if (!h) return;
+  audioEl.src = h.url;
+  audioEl.play();
+  playIcon.innerHTML = '<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>';
+}
+
+function escHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// ── Toast ─────────────────────────────────────────────────────────────────
+let toastTimer;
+function showToast(msg, type = '') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = `show ${type}`;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+// ── Copy helpers ──────────────────────────────────────────────────────────
+function copyApiUrl() {
+  navigator.clipboard.writeText(API_BASE).then(() => showToast('API URL copied!', 'success'));
+}
+
+function copyCode() {
+  const code = document.getElementById('apiExample').innerText.replace('copy\n','');
+  navigator.clipboard.writeText(code).then(() => showToast('Code copied!', 'success'));
+}
+
+// ── Keyboard shortcut ─────────────────────────────────────────────────────
+document.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') generate();
+  if (e.key === ' ' && e.target === document.body) { e.preventDefault(); togglePlay(); }
+});
+
+// ── Resize waveform ───────────────────────────────────────────────────────
+window.addEventListener('resize', () => { if (waveData.length) drawWaveform(waveData); });
+
+// ── Check API health on load ──────────────────────────────────────────────
+(async () => {
+  try {
+    const res = await fetch(`${API_BASE}/health`, { signal: AbortSignal.timeout(3000) });
+    const data = await res.json();
+    if (data.gpu?.name) showToast(`GPU: ${data.gpu.name}`, 'success');
+  } catch {
+    showToast('API not reachable — is Docker running?', 'error');
+    document.getElementById('generateBtn').disabled = true;
+  }
+})();
+</script>
+</body>
+</html>
